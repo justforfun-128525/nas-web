@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>Simple Web FTP Server</title>
+</head>
+<body>
+    <h2>파일 업로드</h2>
+    <form id="uploadForm">
+        <input type="file" id="fileInput" name="file">
+        <button type="submit">업로드</button>
+    </form>
+
+    <hr>
+
+    <h2>파일 목록</h2>
+    <button onclick="loadFiles()">목록 새로고침</button>
+    <ul id="fileList">
+    </ul>
+
+    <script>
+        async function loadFiles() {
+            const response = await fetch('/files');
+            if (response.status === 401) {
+                alert(`response.status: ${response.status}`);
+                return;
+            }
+            const files = await response.json();
+            const listElement = document.getElementById('fileList');
+            listElement.innerHTML = '';
+            
+            files.forEach(filename => {
+                const li = document.createElement('li');
+                li.textContent = filename + ' ';
+                
+                const downloadBtn = document.createElement('a');
+                downloadBtn.href = `/files/download/${filename}`;
+                downloadBtn.textContent = '[다운로드]';
+                li.appendChild(downloadBtn);
+
+                li.appendChild(document.createTextNode(' '));
+
+                const deleteBtn = document.createElement('button');
+                deleteBtn.textContent = '삭제';
+                deleteBtn.onclick = async () => {
+                    if (confirm(`${filename} 삭제`)) {
+                        const res = await fetch(`/files/delete/${filename}`, { method: 'DELETE' });
+                        if (res.ok) {
+                            alert(`res.status: ${res.status}`);
+                            loadFiles();
+                        } else {
+                            alert(`res.status: ${res.status}`);
+                        }
+                    }
+                };
+                li.appendChild(deleteBtn);
+
+                li.appendChild(document.createTextNode(' '));
+
+                const renameBtn = document.createElement('button');
+                renameBtn.textContent = '이름 변경';
+                renameBtn.onclick = async () => {
+                    const newName = prompt('파일 이름:', filename);
+                    if (newName && newName !== filename) {
+                        const res = await fetch(`/files/rename/${filename}`, {
+                            method: 'PUT',
+                            headers: {
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify({ new_name: newName })
+                        });
+                        
+                        if (res.ok) {
+                            alert(`res.status: ${res.status}`);
+                            loadFiles();
+                        } else {
+                            const errorData = await res.json();
+                            alert(`res.status: ${res.status}, errorData.detail: ${errorData.detail}`);
+                        }
+                    }
+                };
+                li.appendChild(renameBtn);
+
+                listElement.appendChild(li);
+            });
+        }
+
+        document.getElementById('uploadForm').onsubmit = async (e) => {
+            e.preventDefault();
+            const formData = new FormData();
+            const fileInput = document.getElementById('fileInput');
+            if (fileInput.files.length === 0) {
+                alert(`fileInput.files.length: ${fileInput.files.length}`);
+                return;
+            }
+            formData.append('file', fileInput.files[0]);
+
+            const res = await fetch('/files/upload', {
+                method: 'POST',
+                body: formData
+            });
+
+            if (res.ok) {
+                alert(`res.status: ${res.status}`);
+                loadFiles();
+            } else {
+                alert(`res.status: ${res.status}`);
+            }
+        };
+
+        // 초기 로드
+        loadFiles();
+    </script>
+</body>
+</html>
